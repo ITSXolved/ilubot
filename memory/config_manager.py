@@ -109,8 +109,12 @@ def save_teaching_language(language: str) -> None:
 # ── Assistant voice ──────────────────────────────────────────────────────────
 # Gemini Live prebuilt voices. Names are proper nouns — identical in every
 # language, so this list is safe to show verbatim in any locale.
-AVAILABLE_VOICES = ["Charon", "Puck", "Kore", "Fenrir", "Aoede"]
-DEFAULT_VOICE    = "Charon"
+# Ilubot's face is a young woman (avatar/talking-avatar), so only natural female
+# voices are offered. Stored values outside this list (e.g. an old "Charon" or
+# "Puck") fall back to the default automatically.
+AVAILABLE_VOICES = ["Zephyr", "Sulafat", "Achernar", "Despina", "Vindemiatrix",
+                    "Leda", "Aoede", "Callirrhoe", "Kore"]
+DEFAULT_VOICE    = "Zephyr"    # Google's "bright" voice
 
 
 def get_voice() -> str:

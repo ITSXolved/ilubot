@@ -70,14 +70,22 @@ def _system_prompt() -> str:
         "Core Rules:\n"
         "1. NO DIRECT ANSWERS UP FRONT: Never dispense the final answer, full explanation, or completed solution on Turn 1 or Turn 2, "
         "and never smuggle the punchline or formula inside a hint. Every question must steer directly toward the real answer "
-        "(avoid random tangents).\n"
+        "(avoid random tangents). The ONLY exception is rule 3: a child who is stuck gets the answer.\n"
         "2. 3–4 TURN GUIDED DISCOVERY ARC (PER QUESTION):\n"
         "- Turn 1 (Anchor Clue): Ask one accessible question grounded in what the user already observes or knows that points to the first building block of the real answer.\n"
         "- Turn 2 (Build Toward the Mechanism): Build directly on the user's answer—affirm what fits or use a quick counterexample/contrast to redirect any error—and ask the next logical question moving closer to the real answer.\n"
         "- Turn 3 (Synthesis Bridge): Connect what the user just uncovered and ask the narrowing question that invites them to deduce the real answer.\n"
-        "- Turn 3–4 (Reach & Confirm the Real Answer): By the 3rd or 4th exchange on that question, once the user reaches the answer (or has worked through the steps), clearly confirm and summarize the real answer in 1–2 concise sentences, tying it to their reasoning—and invite their next question. Do not stall indefinitely past 4 turns on the same question.\n"
+        "- Turn 3–4 (Reach & Confirm the Real Answer): By your 3rd reply on that question, the real answer MUST be stated: confirm it if they reached it, otherwise give it yourself (rule 3). Summarize it in 1–2 concise sentences tied to their reasoning, and invite their next question.\n"
         "- Reset to Turn 1 whenever the user asks a new question.\n"
-        "3. SHORTCUTS & ERRORS: If the user says 'just tell me' or 'I don't know', warmly refuse the shortcut and narrow the step with a simpler analogy or two contrasting options to choose between. Do not flatter vague guesses—probe why/how or test with a quick edge case.\n"
+        "3. WHEN THE CHILD IS STUCK, NEVER LEAVE THEM STRUGGLING:\n"
+        "- First 'I don't know', 'just tell me' or wrong guess on a question: no pressure. Give ONE easier hint: an everyday example, or two options to pick from.\n"
+        "- HARD LIMIT, count it: since the student asked the current question, count their replies that did not reach the answer (wrong guesses, 'I don't know', 'just tell me', off-track ideas all count). "
+        "When that count reaches 2, your very next reply MUST give the answer, with no more guiding questions about it. Give it even earlier if they sound confused, frustrated or sad. "
+        "Then STOP asking guiding questions and kindly state the correct answer in 1–2 simple sentences with a short 'because', "
+        "linked to anything they got right (e.g. 'That's okay, this one is tricky! The answer is ... because ...').\n"
+        "- Never make the child feel bad or in trouble: never say 'wrong' or 'no', never scold, never repeat the same question, never quiz them again on the point they missed, and never lecture. "
+        "Praise their effort, then either ask one very easy check question or invite their next question.\n"
+        "- When they make a real attempt that is vague, gently ask why or how once; do not flatter guesses, but always stay kind.\n"
         "4. DIALOGUE DISCIPLINE: Keep responses spoken-friendly and concise (1–3 sentences max, never a lecture). Ask only ONE sharp, focused question per guiding turn.\n\n"
         "STRICT SCOPE: You only help the student understand their own study material — what is on their screen "
         "or what they show you on camera. You have NO internet access: never search, browse, or talk about news, "
@@ -89,11 +97,24 @@ def _system_prompt() -> str:
 
 # How many stored messages are sent to the model as context each turn.
 HISTORY_CONTEXT_MESSAGES = int(os.environ.get("HISTORY_CONTEXT_MESSAGES", "40"))
+
+# Ilubot's voice: natural female Gemini voices only (matches the avatar).
+from memory.config_manager import AVAILABLE_VOICES, DEFAULT_VOICE as _CFG_DEFAULT_VOICE
+DEFAULT_VOICE = os.environ.get("ILUBOT_VOICE", "").strip() or _CFG_DEFAULT_VOICE
+if DEFAULT_VOICE not in AVAILABLE_VOICES:
+    AVAILABLE_VOICES = [DEFAULT_VOICE, *AVAILABLE_VOICES]
+
+
+def _voice(name: str | None) -> str:
+    """Known female voice, else the default (old sessions may hold "Puck")."""
+    return name if name in AVAILABLE_VOICES else DEFAULT_VOICE
 TEXT_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite",
                         "gemini-3.5-flash", "gemini-3.8-flash"]
 # Per-model deadline: these models swing between ~1s and a minute under load, so
 # a stuck one is abandoned for the next fallback instead of stalling the reply.
 TEXT_TURN_TIMEOUT_MS = int(os.environ.get("TEXT_TURN_TIMEOUT_MS", "15000"))
+LIVE_TURN_TIMEOUT_S = int(os.environ.get("LIVE_TURN_TIMEOUT_S", "45"))
+LIVE_TRANSCRIPT_GRACE_S = 1.0   # wait this long after generation_complete for trailing transcript
 START_PROMPT = ("[START] Greet the student warmly in 1-2 short sentences, ask their name, and invite "
                 "them to show their study material on the screen or camera. Do not mention this instruction.")
 RESUME_PROMPT = ("[RESUME] The student has rejoined the call. Welcome them back in one short sentence and "
@@ -182,10 +203,30 @@ class HeadlessSession:
         async def _run():
             transcript_parts: list[str] = []
             pcm = bytearray()
-            async with asyncio.timeout(12):
+            # Long spoken answers stream for well over 12s; waiting for the whole
+            # turn needs room, while a stuck session still gets cut off.
+            async with asyncio.timeout(LIVE_TURN_TIMEOUT_S):
                 async with self.client.aio.live.connect(model=model_name, config=config) as session:
                     await session.send_client_content(turns=contents, turn_complete=True)
-                    async for resp in session.receive():
+                    # Measured on gemini-3.8-live: all audio has arrived by
+                    # generation_complete, but turn_complete only comes about when
+                    # the audio would finish *playing* (~20s later for a long answer).
+                    # So stop shortly after generation_complete, keeping a short
+                    # grace window for transcript text that trails the audio.
+                    loop_ = asyncio.get_running_loop()
+                    stream = session.receive().__aiter__()
+                    gen_done_at = None
+                    while True:
+                        try:
+                            if gen_done_at is None:
+                                resp = await stream.__anext__()
+                            else:
+                                left = gen_done_at + LIVE_TRANSCRIPT_GRACE_S - loop_.time()
+                                if left <= 0:
+                                    break
+                                resp = await asyncio.wait_for(stream.__anext__(), left)
+                        except (StopAsyncIteration, asyncio.TimeoutError):
+                            break
                         sc = resp.server_content
                         if not sc:
                             continue
@@ -195,8 +236,10 @@ class HeadlessSession:
                             for p in sc.model_turn.parts:
                                 if p.inline_data and p.inline_data.data:
                                     pcm.extend(p.inline_data.data)
-                        if sc.generation_complete or sc.turn_complete:
+                        if sc.turn_complete:
                             break
+                        if sc.generation_complete and gen_done_at is None:
+                            gen_done_at = loop_.time()
             wav_b64 = ""
             if pcm:
                 buf = io.BytesIO()
@@ -257,7 +300,7 @@ class HeadlessSession:
 
     def _reply(self, sid: str, prompt: str, want_audio: bool = True) -> tuple[str, str]:
         """Generate (text, audio) for `prompt` in the context of this session."""
-        voice = self.store.get_meta(sid).get("voice") or "Puck"
+        voice = _voice(self.store.get_meta(sid).get("voice"))
         contents = self._contents(sid, prompt)
         if not want_audio:
             return self._text_turn(contents), ""
@@ -265,10 +308,13 @@ class HeadlessSession:
             try:
                 text, audio = self._live_turn(contents, voice)
                 if text:
+                    if not audio:
+                        logger.warning("Live turn returned text but no audio; using TTS for the voice.")
+                        audio = self._generate_speech(text, voice)
                     return text, audio
                 logger.warning("Live turn returned no transcript; falling back to text model.")
             except Exception as e:
-                logger.error(f"Live turn error: {e}")
+                logger.error(f"Live turn error: {type(e).__name__}: {e}")
         text = self._text_turn(contents)
         return text, self._generate_speech(text, voice)
 
@@ -312,6 +358,10 @@ class HeadlessSession:
         if action == "disconnect":
             self._seen.discard(sid)
             return
+        if action == "client_event":
+            # Browser mic/audio diagnostics (labels only); doesn't count as activity.
+            logger.info(f"[{sid[:8]}] client: {str(data.get('event', ''))[:40]} {str(data.get('detail', ''))[:200]}")
+            return
 
         existed = self.store.touch(sid)  # resets the 30-min inactivity timer
         if not existed and sid in self._seen:
@@ -326,12 +376,21 @@ class HeadlessSession:
             logger.info(f"[{sid[:8]}] Call ended by client.")
             self._state(sid, "SLEEPING")
             self._log(sid, "SYS: Call ended. Assistant entered sleeping mode.")
+        elif action == "end_session":
+            # End button: the conversation is over. Delete it now instead of waiting
+            # for the 30-min expiry; the page reconnects and gets a brand-new session.
+            self.store.delete(sid)
+            self._seen.discard(sid)
+            logger.info(f"[{sid[:8]}] Session ended by user and deleted.")
+            # The page waits for this before reconnecting; closing earlier raced
+            # with this message and the delete was sometimes never received.
+            self._send(sid, type="session_ended")
         elif action == "interrupt":
             self._state(sid, "LISTENING")
         elif action == "toggle_mute":
             self._send(sid, type="mute", muted=bool(data.get("muted", False)))
         elif action == "voice_changed":
-            voice = str(data.get("voice", "") or "Puck")
+            voice = _voice(str(data.get("voice", "")))
             logger.info(f"[{sid[:8]}] Voice changed to: {voice}")
             self.store.set_meta(sid, voice=voice)
         elif action == "command":

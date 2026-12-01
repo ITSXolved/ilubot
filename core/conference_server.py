@@ -163,6 +163,11 @@ class ConferenceServer:
         if WEB_DIR.exists():
             self.app.mount("/web", StaticFiles(directory=str(WEB_DIR)), name="web")
 
+        # 2D talking-avatar web component (Ilubot's face): avatar/talking-avatar/
+        talking_dir = AVATAR_DIR / "talking-avatar"
+        if talking_dir.exists():
+            self.app.mount("/talking-avatar", StaticFiles(directory=str(talking_dir)), name="talking-avatar")
+
         @self.app.websocket("/ws")
         async def websocket_endpoint(ws: WebSocket):
             # Browsers always send Origin. The embedded tutor page is served from
@@ -230,6 +235,11 @@ class ConferenceServer:
                         print(f"[ConferenceServer] WS message error: {e}")
             except (WebSocketDisconnect, asyncio.CancelledError):
                 pass
+            except RuntimeError as e:
+                # Starlette raises this from receive_text() when a reply to the
+                # client failed because it had already hung up: a normal disconnect.
+                if "not connected" not in str(e):
+                    raise
             finally:
                 if ws in self.active_websockets:
                     self.active_websockets.remove(ws)

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talking Avatar Bot Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: product demo, calm and practical
+   IDEA: a chat window with the speaking character docked beside the conversation
+   PICTURE: the character in bust crop, large, reacting while the bot streams
+   COLOUR and TYPE: black stage, warm paper chat, coral #e8604a; Sora + Inter
+   LAYOUT: character left, chat right; stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ee,#121011);--panel:light-dark(#fffdfb,#1b1819);--ink:light-dark(#1d1716,#f1ebe7);--mute:light-dark(#6f6460,#a99e99);--line:light-dark(#e6ddd6,#2e2829);--acc:#e8604a;--me:light-dark(#fbe3dc,#3a201b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);min-height:100vh}
+.stage{background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+talking-avatar{width:min(100%,520px);border-radius:18px}
+.state{color:#fff;font:600 14px Sora,sans-serif;opacity:.85}.state b{color:var(--acc)}
+.chat{display:flex;flex-direction:column;padding:clamp(18px,3vw,40px);gap:14px;max-height:100vh}
+h1{font:600 clamp(26px,3vw,38px)/1.08 Sora,sans-serif;margin:0}
+.sub{margin:0;color:var(--mute);font-size:15px}
+.log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px;min-height:200px}
+.msg{max-width:85%;padding:10px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--me);border-color:transparent}
+form{display:flex;gap:10px}
+input[type=text]{flex:1;height:48px;font:16px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 14px}
+button,.file{height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.file input{display:none}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.chat{max-height:none}talking-avatar{width:min(100%,380px)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage">
+    <talking-avatar id="ava" crop="bust" rate="1" pitch="1.1"></talking-avatar>
+    <div class="state">State: <b id="st">idle</b></div>
+  </div>
+  <div class="chat">
+    <div>
+      <h1>Your bot, with a face</h1>
+      <p class="sub">This demo bot streams its reply word by word into <code>ava.pushText()</code>. Swap the fake bot for your LLM stream and it works the same way.</p>
+    </div>
+    <div class="log" id="log"><div class="msg">Hi! Ask me anything about AyaTech courses.</div></div>
+    <form id="f"><input type="text" id="q" placeholder="Type a message" autocomplete="off" aria-label="Message"><button class="go">Send</button></form>
+    <div class="tools">
+      <button type="button" id="stop">Interrupt</button>
+      <button type="button" id="listen">Listening</button>
+      <label class="file">Lip-sync an audio file<input type="file" id="audio" accept="audio/*"></label>
+    </div>
+  </div>
+</div>
+<script src="talking-avatar.js"></script>
+<script>
+{
+const ava=document.getElementById('ava'),log=document.getElementById('log'),st=document.getElementById('st');
+ava.addEventListener('statechange',e=>st.textContent=e.detail.state);
+const REPLIES=[
+ "Great question! At AyaTech we teach Original Thinking. Every course is built around real problems, so you learn by solving, not by memorising. Would you like to hear about our robotics courses?",
+ "ROBOBUDDIES is for kindergarten to grade two, and Builders is for grades three to five. Children design, build and program small robots. It is really fun, and they discover how the brain plans and solves problems!",
+ "Sorry, I do not have that detail yet. But I can connect you with our team in Calicut, Sharjah or Mangalore. How would you like us to contact you?"];
+let n=0;
+function add(text,me){const d=document.createElement('div');d.className='msg'+(me?' me':'');d.textContent=text;log.appendChild(d);log.scrollTop=1e9;return d}
+/* fake streaming bot: replace with your LLM stream */
+async function* fakeLLM(){const t=REPLIES[n++%REPLIES.length];await new Promise(r=>setTimeout(r,900));for(const tok of t.match(/\S+\s*/g)){await new Promise(r=>setTimeout(r,45+Math.random()*60));yield tok}}
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();const q=document.getElementById('q');if(!q.value.trim())return;
+ ava.unlock();ava.stop();add(q.value,true);q.value='';
+ ava.setState('thinking');const bubble=add('…');let first=true;
+ for await(const tok of fakeLLM()){if(first){bubble.textContent='';first=false}bubble.textContent+=tok;ava.pushText(tok);log.scrollTop=1e9}
+ ava.flush()};
+document.getElementById('stop').onclick=()=>ava.stop();
+document.getElementById('listen').onclick=()=>{ava.stop();ava.setState('listening')};
+document.getElementById('audio').onchange=e=>{const f=e.target.files[0];if(f){ava.stop();ava.playAudio(f)}e.target.value=''};
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Files NOT uploaded to Cloud Build. Secrets go to Secret Manager, never here.
+.gcloudignore
+.git/
+.gitignore
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+.env.*
+!.env.example
+config/api_keys.json
+graphify-out/
+dashboard/
+logs/
+*.log

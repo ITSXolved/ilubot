@@ -1,0 +1,79 @@
+# Cloud Run service: Ilubot + Redis sidecar in one instance.
+# Rendered and applied by deploy/deploy_cloud_run.sh (placeholders: __SERVICE__,
+# __IMAGE__, __ALLOWED_ORIGINS__, __MODEL__, __LANGUAGE__, __SA__).
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: __SERVICE__
+  labels:
+    cloud.googleapis.com/location: __REGION__
+spec:
+  template:
+    metadata:
+      annotations:
+        # Exactly one always-on instance: the Redis sidecar holds sessions in that
+        # instance's memory, so more instances would each see different history,
+        # and scale-to-zero would wipe it. For multi-instance scale use Memorystore.
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "1"
+        # CPU stays on between requests: needed for WebSocket calls, callback-mode
+        # replies (sent after the 202 response) and Redis TTL expiry.
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/sessionAffinity: "true"
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/startup-cpu-boost: "true"
+        # Start Redis before Ilubot.
+        run.googleapis.com/container-dependencies: '{"ilubot":["redis"]}'
+    spec:
+      serviceAccountName: __SA__
+      containerConcurrency: 250
+      timeoutSeconds: 3600          # max length of one WebSocket call
+      containers:
+        - name: ilubot
+          image: __IMAGE__
+          ports:
+            - containerPort: 8080
+          env:
+            - name: REDIS_URL
+              value: redis://localhost:6379/0
+            - name: SESSION_TTL_SECONDS
+              value: "1800"
+            - name: ALLOWED_ORIGINS
+              value: "__ALLOWED_ORIGINS__"
+            - name: GEMINI_MODEL
+              value: "__MODEL__"
+            - name: TEACHING_LANGUAGE
+              value: "__LANGUAGE__"
+            - name: ILUBOT_VOICE
+              value: "__VOICE__"
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef: {name: ilubot-gemini-api-key, key: latest}
+            - name: ILUBOT_API_KEYS
+              valueFrom:
+                secretKeyRef: {name: ilubot-api-keys, key: latest}
+            - name: WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef: {name: ilubot-webhook-secret, key: latest}
+          resources:
+            limits: {cpu: "1", memory: 1Gi}
+          startupProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 3
+            failureThreshold: 20
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+            periodSeconds: 30
+        - name: redis
+          image: docker.io/library/redis:7-alpine
+          # Pure in-memory cache: no disk persistence on Cloud Run's in-memory FS.
+          # Only session keys exist and all carry a TTL, so volatile-lru is safe.
+          args: ["redis-server", "--save", "", "--appendonly", "no",
+                 "--maxmemory", "200mb", "--maxmemory-policy", "volatile-lru",
+                 "--protected-mode", "yes"]
+          resources:
+            limits: {cpu: "1", memory: 512Mi}
+          startupProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 2
+            failureThreshold: 15

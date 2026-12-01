@@ -127,7 +127,10 @@ def register_webhook_routes(app: FastAPI, session) -> None:
             return _err(401, "unauthorized", "Missing or invalid API key.")
         return None
 
+    # /health is the public alias: Cloud Run's front end reserves /healthz and
+    # returns its own 404, so only in-container probes can reach that path there.
     @app.get("/healthz")
+    @app.get("/health")
     async def healthz():
         try:
             await asyncio.to_thread(store.exists, "healthcheck")

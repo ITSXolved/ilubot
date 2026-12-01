@@ -206,6 +206,37 @@
     body:not(.stage-brain) #brain-canvas { display: none; }
     body:not(.stage-ilubot) #ilubot-canvas { display: none; }
 
+    /* 2D talking avatar (Ilubot's face). The photo's backdrop is near-black,
+       so the tile matches it and the portrait blends into any tile shape. */
+    body.stage-talking #tile-ai { background: #010101; container-type: size; }
+    body:not(.stage-talking) #ilubot-avatar { display: none; }
+    #ilubot-avatar {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      /* Fill the tile height, but never wider than the tile (bust crop is 720×900). */
+      height: min(100cqh, 125cqw);
+      width: auto;
+      z-index: 10;
+      --ta-bg: #010101;
+      /* Fade the photo's side edges so the cropped shoulders don't end in hard lines. */
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+              mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+    }
+    /* Tall tiles (phones): width limits the portrait, so centre it a little higher,
+       let it fill a bit past the sides (backdrop is black), and fade top/bottom. */
+    @container (max-aspect-ratio: 4/5) {
+      #ilubot-avatar {
+        top: 44%;
+        bottom: auto;
+        transform: translate(-50%, -50%);
+        height: min(86cqh, 150cqw);
+        -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 84%, transparent);
+                mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 84%, transparent);
+      }
+    }
+
     /* Vignette & studio ambient lighting overlay */
     .stage-vignette {
       position: absolute;
@@ -1455,6 +1486,7 @@
         <canvas id="brain-canvas"></canvas>
         <canvas id="ilubot-canvas"></canvas>
         <canvas id="three-canvas"></canvas>
+        <talking-avatar id="ilubot-avatar" crop="bust" alt="Ilubot, your study tutor"></talking-avatar>
         <div class="stage-vignette"></div>
 
         <!-- Character Info Overlay -->
@@ -1584,22 +1616,17 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Visual Style</label>
-          <select class="form-select" id="stage-style-select">
-            <option value="brain">Neural Brain (animated, reacts to voice)</option>
-            <option value="ilubot">Ilubot (animated HUD rings, reacts to voice)</option>
-            <option value="avatar">3D Avatar (ZainAI.glb)</option>
-          </select>
-        </div>
-
-        <div class="form-group">
           <label class="form-label">Voice Selection</label>
           <select class="form-select" id="voice-select">
-            <option value="Puck">Puck (Default, Expressive)</option>
-            <option value="Charon">Charon (Deep, Calm)</option>
-            <option value="Aoede">Aoede (Clear, Friendly)</option>
-            <option value="Fenrir">Fenrir (Authoritative)</option>
-            <option value="Kore">Kore (Warm, Conversational)</option>
+            <option value="Zephyr" selected>Zephyr (Default, Bright)</option>
+            <option value="Sulafat">Sulafat (Warm)</option>
+            <option value="Achernar">Achernar (Soft)</option>
+            <option value="Despina">Despina (Smooth)</option>
+            <option value="Vindemiatrix">Vindemiatrix (Gentle)</option>
+            <option value="Leda">Leda (Youthful)</option>
+            <option value="Aoede">Aoede (Breezy)</option>
+            <option value="Callirrhoe">Callirrhoe (Easy-going)</option>
+            <option value="Kore">Kore (Firm, Clear)</option>
           </select>
         </div>
 
@@ -1627,6 +1654,7 @@
   <script src="/web/GLTFLoader.js"></script>
   <script src="/web/OrbitControls.js"></script>
   <script src="/web/qwebchannel.js"></script>
+  <script src="/talking-avatar/talking-avatar.js"></script>
   <script>
     // ── Application State ──────────────────────────────────────────────────────────
     const state = {
@@ -2987,58 +3015,88 @@
       };
     })();
 
-    // ── Visual style: Neural Brain (default), Ilubot HUD, or 3D avatar ───────────
-    let stageStyle = 'brain';
-    let threeStarted = false;
-
-    const STAGE_STYLES = ['brain', 'ilubot', 'avatar'];
-    const STAGE_RENDERERS = { brain: BrainStage, ilubot: IlubotStage };
-
-    function applyStageStyle(style) {
-      stageStyle = STAGE_STYLES.includes(style) ? style : 'brain';
-      for (const s of STAGE_STYLES) document.body.classList.toggle(`stage-${s}`, s === stageStyle);
-      const sel = document.getElementById('stage-style-select');
-      if (sel) sel.value = stageStyle;
-      // Only the visible stage animates; the others sit idle.
-      for (const [name, r] of Object.entries(STAGE_RENDERERS)) if (name !== stageStyle) r.stop();
-      const overlay = document.getElementById('loading-overlay');
-      if (stageStyle === 'avatar') {
-        if (!threeStarted) {
-          threeStarted = true;
-          if (overlay) { overlay.style.display = ''; overlay.style.opacity = '1'; }
-          initThree();          // loads ZainAI.glb only when it is actually wanted
-        } else {
-          onWindowResize();
-        }
-      } else {
-        if (overlay) {
-          overlay.style.opacity = '0';
-          setTimeout(() => { if (stageStyle !== 'avatar') overlay.style.display = 'none'; }, 400);
-        }
-        STAGE_RENDERERS[stageStyle].start();
-      }
-      try { localStorage.setItem('zainai.stageStyle', stageStyle); } catch (e) {}
-    }
+    // ── Visual style: always the Ilubot HUD ───────────────────────────────────────
+    // Ilubot is the only stage. Saved choices from older versions (localStorage /
+    // server config "brain" or "avatar") are ignored on purpose.
+    const stageStyle = 'ilubot';
 
     function initStage() {
-      let initial = 'brain';
-      try { initial = localStorage.getItem('zainai.stageStyle') || 'brain'; } catch (e) {}
-      applyStageStyle(initial);
-      // The saved config is the source of truth (survives restarts and cleared storage).
-      fetch('/api/stage_style').then(r => r.ok ? r.json() : null).then(d => {
-        if (d && d.style && d.style !== stageStyle) applyStageStyle(d.style);
-      }).catch(() => {});
-      const sel = document.getElementById('stage-style-select');
-      if (sel) {
-        sel.addEventListener('change', () => {
-          applyStageStyle(sel.value);
-          fetch('/api/stage_style', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ style: stageStyle }),
-          }).catch(() => {});
-        });
+      // Ilubot's face is the 2D talking avatar; the HUD rings are only a fallback
+      // if the avatar component failed to load.
+      const style = avatarReady() ? 'talking' : 'ilubot';
+      for (const s of ['brain', 'ilubot', 'avatar', 'talking']) document.body.classList.toggle(`stage-${s}`, s === style);
+      try { localStorage.removeItem('zainai.stageStyle'); } catch (e) {}
+      const overlay = document.getElementById('loading-overlay');
+      if (overlay) {
+        overlay.style.opacity = '0';
+        setTimeout(() => { overlay.style.display = 'none'; }, 400);
       }
+      if (style === 'ilubot') IlubotStage.start();
+    }
+
+    // ── Ilubot's face: 2D talking avatar (avatar/talking-avatar) ──────────────────
+    const ilubotAvatar = document.getElementById('ilubot-avatar');
+    let avatarWatchdog = null;
+
+    function avatarReady() {
+      return !!(ilubotAvatar && window.customElements && customElements.get('talking-avatar')
+                && typeof ilubotAvatar.pushAudio === 'function');
+    }
+
+    // Browsers block sound until the first click/tap/key; unlock the avatar's audio then.
+    ['pointerdown', 'touchstart', 'keydown'].forEach(ev => window.addEventListener(ev, () => {
+      if (avatarReady()) ilubotAvatar.unlock();
+    }, { once: true, capture: true }));
+
+    // Server audio is a WAV clip (Gemini Live) or raw 16-bit mono PCM at 24 kHz (Gemini TTS).
+    function decodeServerAudio(b64) {
+      const bin = atob(b64);
+      const u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      const tag = (o) => String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]);
+      if (u8.length < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return { pcm: u8, sampleRate: 24000 };
+      const dv = new DataView(u8.buffer);
+      let off = 12, sampleRate = 24000;
+      while (off + 8 <= u8.length) {
+        const size = dv.getUint32(off + 4, true);
+        if (tag(off) === 'fmt ') sampleRate = dv.getUint32(off + 12, true);
+        if (tag(off) === 'data') return { pcm: u8.subarray(off + 8, Math.min(u8.length, off + 8 + size)), sampleRate };
+        off += 8 + size + (size & 1);
+      }
+      return { pcm: u8.subarray(44), sampleRate };
+    }
+
+    // Play a server reply through the avatar: it plays the sound and lip-syncs to it.
+    function avatarPlayServerAudio(b64) {
+      stopSpeaking();
+      const { pcm, sampleRate } = decodeServerAudio(b64);
+      isPlayingAudio = true;
+      onStateChanged('SPEAKING');
+      ilubotAvatar.pushAudio(pcm, { sampleRate });
+      // If the audio never starts (e.g. sound still blocked), don't leave the mic off forever.
+      const seconds = pcm.length / 2 / sampleRate;
+      diag('audio_play', `${seconds.toFixed(1)}s ctx=${ilubotAvatar._ctx ? ilubotAvatar._ctx.state : 'none'}`);
+      avatarWatchdog = setTimeout(() => {
+        if (isPlayingAudio) { diag('audio_watchdog', 'speechend never fired'); stopSpeaking(); onStateChanged('LISTENING'); }
+      }, (seconds + 4) * 1000);
+    }
+
+    // No server audio: the avatar speaks the text with the browser voice and lip-syncs it.
+    function avatarSpeakText(text) {
+      stopSpeaking();
+      isPlayingAudio = true;
+      onStateChanged('SPEAKING');
+      ilubotAvatar.speak(text);
+    }
+
+    if (ilubotAvatar) {
+      ilubotAvatar.addEventListener('speechend', () => {
+        if (!isPlayingAudio) return;   // stopped on purpose (interrupt / next reply)
+        diag('audio_end', 'speechend');
+        clearTimeout(avatarWatchdog);
+        isPlayingAudio = false;
+        onStateChanged('LISTENING');
+      });
     }
 
     // ── Call State Machine & Web Audio Ringing ────────────────────────────────────
@@ -3047,6 +3105,26 @@
     let isRinging = false;
     let callTimerTimeout = null;
     let callState = 'standby'; // 'standby' (sleeping), 'calling' (ringing), 'connected' (in call)
+
+    // ── Inactivity cut-off ────────────────────────────────────────────────────────
+    // A connected call with no activity for 2 minutes is ended at once. Activity is
+    // the student speaking or typing, and Ilubot thinking or speaking; the clock only
+    // runs while Ilubot is waiting for the student.
+    const CALL_IDLE_LIMIT_MS = 2 * 60 * 1000;
+    let lastCallActivity = Date.now();
+    function markCallActivity() { lastCallActivity = Date.now(); }
+    setInterval(() => {
+      if (callState !== 'connected') return;
+      if (isPlayingAudio || state.aiState === 'THINKING' || state.aiState === 'SPEAKING') {
+        markCallActivity();
+        return;
+      }
+      if (Date.now() - lastCallActivity < CALL_IDLE_LIMIT_MS) return;
+      diag('call_idle_timeout', `${Math.round((Date.now() - lastCallActivity) / 1000)}s`);
+      cancelCall();
+      endConversation();   // clears the chat and history, like the Leave button
+      addChatMessage('system', 'Call ended after 2 minutes of inactivity. Your next call starts a fresh conversation.');
+    }, 1000);
 
     function getAudioContext() {
       if (!audioCtx) {
@@ -3230,6 +3308,7 @@
       playConnectedChime();
       callState = 'connected';
       state.callStartTime = Date.now();
+      markCallActivity();
 
       const overlay = document.getElementById('call-screen-overlay');
       const statusText = document.getElementById('call-status-text');
@@ -3419,6 +3498,9 @@
             else if (data.type === 'audio_level') onAudioLevel(data.level);
             else if (data.type === 'viseme') onVisemeFrame(data.level, data.openness, data.width, data.tag);
             else if (data.type === 'log') addChatMessage('system', data.message);
+            else if (data.type === 'session_ended') {
+              if (window._endingSession) closeForFreshSession();
+            }
             else if (data.type === 'session') {
               try { localStorage.setItem('ilubot_sid', data.sid); } catch (_) {}
             }
@@ -3448,9 +3530,16 @@
           if (window.wsBridge !== ws) return; // superseded socket; a newer one is active
           if (ev && ev.code === 4000) {
             // Another tab took over the session: go silent here instead of echoing it.
+            tabInactive = true;   // also stops this tab's mic from restarting
             stopSpeaking();
             stopVoiceRecognition();
             addChatMessage('system', '⚠️ Ilubot was opened in another tab, so this tab is now inactive. Reload to use it here.');
+            return;
+          }
+          if (window._freshReconnect) {
+            // Closed on purpose by the End button: reconnect right away as a new session.
+            window._freshReconnect = false;
+            initWebSocket();
             return;
           }
           setTimeout(initWebSocket, 2000);
@@ -3481,6 +3570,13 @@
       }
 
       // Echo guard: keep the mic fully off while Ilubot talks so it never hears itself.
+      // Avatar body language: brows in while thinking, small nods while listening.
+      if (avatarReady() && !ilubotAvatar.speaking) {
+        if (state.aiState === 'THINKING') ilubotAvatar.setState('thinking');
+        else if (state.aiState === 'LISTENING') ilubotAvatar.setState('listening');
+        else if (state.aiState === 'SLEEPING') ilubotAvatar.setState('idle');
+      }
+
       if (state.aiState === 'SPEAKING') pauseMicForAI();
       else if (state.aiState === 'LISTENING') resumeMicAfterAI();
 
@@ -3499,6 +3595,13 @@
     }
 
     function onVisemeFrame(level, openness, width, tag) {
+      // Desktop app: Python plays the audio and streams mouth frames here.
+      // In the browser the avatar lip-syncs its own audio, so ignore these then.
+      if (avatarReady() && !ilubotAvatar.speaking) {
+        const MOUTH = { AA: 'Ah', E: 'EE', I: 'Ih', O: 'Oh', U: 'WOO' };
+        ilubotAvatar.setViseme(state.aiState === 'SPEAKING' && level > 0.05
+          ? (MOUTH[tag] || (openness > 0.5 ? 'Ah' : 'Ih')) : null);
+      }
       if (state.aiState !== 'SPEAKING' || level <= 0.02) {
         for (const v of OCULUS_VISEMES) {
           state.visemeTarget[v] = 0.0;
@@ -3704,7 +3807,13 @@
 
     function speakText(rawText) {
       if (isEmbeddedQt()) return; // Desktop app plays Gemini audio via Python PyAudio
-      if (!('speechSynthesis' in window) || !rawText) return;
+      if (!rawText) return;
+      if (avatarReady()) {
+        const t = rawText.replace(/^Ilubot\s*:?\s*/i, '').trim();
+        if (t) avatarSpeakText(t);
+        return;
+      }
+      if (!('speechSynthesis' in window)) return;
       stopSpeaking();
 
       // Clean text: strip title headers, markdown asterisks, emojis, bullets
@@ -3776,6 +3885,7 @@
 
     async function playRemoteAudio(b64Wav) {
       if (!b64Wav) return;
+      if (avatarReady()) { avatarPlayServerAudio(b64Wav); return; }
       stopSpeaking();
       try {
         const ctx = getAudioContext();
@@ -3897,6 +4007,8 @@
 
     function stopSpeaking() {
       isPlayingAudio = false;
+      clearTimeout(avatarWatchdog);
+      if (avatarReady()) ilubotAvatar.stop();
       if (currentAudioSource) {
         try { currentAudioSource.stop(); } catch(_) {}
         currentAudioSource = null;
@@ -3916,6 +4028,84 @@
     let speechRec = null;
     let isRecognizing = false;
     let micPausedForAI = false;
+    // Chrome lets only ONE page run speech recognition at a time. Two Ilubot tabs or
+    // windows in a call (e.g. localhost and Cloud Run) kept aborting each other in a
+    // tight start/end loop, so neither ever heard the student. Only the visible tab
+    // listens now, and quick failures back off instead of hammering the recognizer.
+    let tabInactive = false;        // replaced by a newer tab (close code 4000)
+    let recAttemptAt = 0;           // when start() was last called
+    let recQuickEnds = 0;           // consecutive sessions that ended almost at once
+    let recRestartTimer = null;
+    let micBusyNoticeShown = false;
+    let micBlocked = false;         // permission denied: retrying can't help
+
+    function canListen() {
+      return callState === 'connected' && !state.isMuted && !micPausedForAI && !tabInactive
+             && !micBlocked && document.visibilityState === 'visible';
+    }
+
+    // Explain a microphone denial once, with the fix for where it is blocked.
+    let micHelpShown = false;
+    function showMicHelp(systemLevel) {
+      if (micHelpShown) return;
+      micHelpShown = true;
+      addChatMessage('system', systemLevel
+        ? '🎙️ Your Mac is blocking the microphone for this browser. Open System Settings → Privacy & Security → Microphone, turn ON your browser (e.g. Google Chrome), then quit and reopen the browser. You can type meanwhile.'
+        : '🎙️ The microphone is blocked for this page. Click the icon left of the address bar → Microphone → Allow, then reload. You can type meanwhile.');
+    }
+
+    // Ask for the mic inside the Start Call click: this shows the browser's prompt,
+    // and its error says whether the website or the operating system blocked it.
+    async function ensureMicPermission() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop());
+        micBlocked = false;
+        diag('mic_permission', 'granted');
+      } catch (e) {
+        const msg = `${e && e.name}: ${e && e.message}`;
+        diag('mic_permission', msg);
+        if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) {
+          micBlocked = true;
+          showMicHelp(/system/i.test(e.message || ''));
+        } else if (e && e.name === 'NotFoundError') {
+          addChatMessage('system', '🎙️ No microphone found. Connect one, then start the call again. You can type meanwhile.');
+        } else if (e && e.name === 'NotReadableError') {
+          addChatMessage('system', '🎙️ Another app is using the microphone. Close it (e.g. Zoom, Meet), then start the call again.');
+        }
+      }
+    }
+
+    function recStart(reason) {
+      if (!speechRec || isRecognizing || !canListen()) return;
+      recAttemptAt = performance.now();
+      try { speechRec.start(); } catch (e) { diag('rec_start_failed', `${reason} ${e && e.name}`); }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        diag('tab_hidden', '');
+        stopVoiceRecognition();
+      } else if (callState === 'connected') {
+        diag('tab_visible', '');
+        recQuickEnds = 0;
+        startVoiceRecognition();
+      }
+    });
+
+    // Diagnostics: report mic/audio lifecycle to the server log (short labels only,
+    // never audio or transcripts) so "it stopped listening" can be traced per session.
+    let diagCount = 0;
+    function diag(event, detail) {
+      try {
+        if (diagCount++ > 300) return;
+        const ws = window.wsBridge;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ action: 'client_event', event, detail: String(detail ?? '').slice(0, 200) }));
+        }
+      } catch (_) {}
+    }
     let micResumeTimer = null;
 
     function pauseMicForAI() {
@@ -3933,6 +4123,7 @@
       // Short tail so speaker output and room reverb die out before listening again.
       micResumeTimer = setTimeout(() => {
         micPausedForAI = false;
+        diag('mic_resume', `call=${callState} muted=${state.isMuted} recognizing=${isRecognizing}`);
         if (callState === 'connected' && !state.isMuted) startVoiceRecognition();
       }, 700);
     }
@@ -3966,16 +4157,18 @@
 
       speechRec.onstart = () => {
         isRecognizing = true;
+        diag('rec_start', speechRec.lang);
         const micInd = document.getElementById('self-mic-indicator');
         if (micInd) micInd.style.opacity = '1.0';
         addChatMessage('system', '🎙️ Microphone listening. Speak or type anytime.');
       };
 
       speechRec.onresult = (event) => {
-        if (state.isMuted || callState !== 'connected') return;
+        if (state.isMuted || callState !== 'connected') { diag('rec_result_ignored', `muted=${state.isMuted} call=${callState}`); return; }
 
         // Self-Echo Guard: Ignore mic inputs while AI is speaking or audio is playing to prevent speaker sound from killing playback
         if (micPausedForAI || isPlayingAudio || state.aiState === 'SPEAKING') {
+          diag('rec_result_ignored', `paused=${micPausedForAI} playing=${isPlayingAudio} state=${state.aiState}`);
           return;
         }
 
@@ -3990,36 +4183,58 @@
           }
         }
 
+        recQuickEnds = 0;
+        if (interim.trim() || finalTxt.trim()) markCallActivity();   // student is talking
         if (finalTxt.trim()) {
           const cmd = finalTxt.trim();
+          diag('rec_final', `${cmd.length} chars`);
           sendChatMessage(cmd);
         }
       };
 
       speechRec.onerror = (e) => {
-        if (e.error === 'not-allowed') {
-          addChatMessage('system', '⚠️ Microphone blocked. Please allow microphone access in your browser address bar.');
-        } else if (e.error !== 'no-speech') {
+        diag('rec_error', e.error);
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          // Site already allows the mic in most cases we've seen, so the OS is the likely block.
+          micBlocked = true;
+          showMicHelp(true);
+          return;
+        }
+        if (e.error !== 'no-speech') {
           console.warn('Speech recognition warning:', e.error);
         }
       };
 
       speechRec.onend = () => {
         isRecognizing = false;
-        if (callState === 'connected' && !state.isMuted && !micPausedForAI) {
-          try { speechRec.start(); } catch (_) {}
+        const lived = Math.round(performance.now() - recAttemptAt);
+        diag('rec_end', `lived=${lived}ms paused=${micPausedForAI} call=${callState} visible=${document.visibilityState}`);
+        if (!canListen()) return;
+        // Ending almost immediately means something else holds the recognizer:
+        // wait progressively longer instead of restarting in a tight loop.
+        recQuickEnds = lived < 1500 ? recQuickEnds + 1 : 0;
+        const delay = recQuickEnds ? Math.min(5000, 250 * 2 ** Math.min(recQuickEnds, 5)) : 0;
+        if (recQuickEnds === 4 && !micBusyNoticeShown) {
+          micBusyNoticeShown = true;
+          diag('rec_busy', 'recognizer keeps ending at once');
+          addChatMessage('system', '⚠️ The microphone is busy. Close other Ilubot tabs or windows (only one can listen at a time), then speak again. You can also type.');
         }
+        clearTimeout(recRestartTimer);
+        recRestartTimer = setTimeout(() => recStart('restart'), delay);
       };
     }
 
     function startVoiceRecognition() {
       if (!speechRec) initVoiceRecognition();
-      if (speechRec && !isRecognizing && !state.isMuted && !micPausedForAI) {
-        try { speechRec.start(); } catch (_) {}
+      if (speechRec && !isRecognizing && canListen()) {
+        recStart('start');
+      } else {
+        diag('rec_start_skipped', `rec=${!!speechRec} recognizing=${isRecognizing} muted=${state.isMuted} paused=${micPausedForAI} inactive=${tabInactive} visible=${document.visibilityState}`);
       }
     }
 
     function stopVoiceRecognition() {
+      clearTimeout(recRestartTimer);
       if (speechRec && isRecognizing) {
         try { speechRec.stop(); } catch (_) {}
         isRecognizing = false;
@@ -4068,6 +4283,7 @@
     function sendChatMessage(text) {
       if (!text || !text.trim()) return;
       const clean = text.trim();
+      markCallActivity();
       addChatMessage('user', clean);
 
       if (window.pyBridge && window.pyBridge.onSendCommand) {
@@ -4172,13 +4388,44 @@
       });
     })();
 
-    document.getElementById('btn-start-call').addEventListener('click', initiateCall);
+    document.getElementById('btn-start-call').addEventListener('click', () => {
+      micBlocked = false; micHelpShown = false;   // re-check on every new call
+      ensureMicPermission();
+      initiateCall();
+    });
     document.getElementById('btn-cancel-call').addEventListener('click', cancelCall);
 
     document.getElementById('btn-leave').addEventListener('click', () => {
       cancelCall();
-      addChatMessage('system', 'Call ended. Assistant entered sleeping mode.');
+      endConversation();
+      addChatMessage('system', 'Call ended. Your next call starts a fresh conversation.');
     });
+
+    // End button: close this conversation for good and start the next call fresh.
+    function endConversation() {
+      const ws = window.wsBridge;
+      // Server deletes this session's history now (not after the 30-min expiry).
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ action: 'end_session' }));
+      try { localStorage.removeItem('ilubot_sid'); } catch (_) {}
+      window._historyShown = false;
+      const body = document.getElementById('chat-body');
+      if (body) body.innerHTML = '';
+      // Reconnect without an id once the server confirms ("session_ended"), so it
+      // hands out a brand-new session. Fallback if the confirmation never comes.
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        window._endingSession = true;
+        setTimeout(() => { if (window._endingSession) closeForFreshSession(); }, 3000);
+      }
+    }
+
+    function closeForFreshSession() {
+      window._endingSession = false;
+      const ws = window.wsBridge;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        window._freshReconnect = true;
+        ws.close(1000, 'conversation ended');
+      }
+    }
 
     document.getElementById('chat-form').addEventListener('submit', (e) => {
       e.preventDefault();
