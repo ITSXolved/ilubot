@@ -100,7 +100,7 @@
 .rig{position:absolute;transform-origin:50% 100%;will-change:transform;backface-visibility:hidden}
 img{position:absolute;display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .base{inset:0;width:100%;height:100%}
-.v{opacity:0;transition:opacity 90ms ease-out;will-change:opacity}
+.v{opacity:0;transition:opacity 140ms ease-in-out;will-change:opacity}
 .p{opacity:0;transition:opacity 150ms ease}.p.eye{transition:opacity 35ms linear}
 .on{opacity:1}
 @media (prefers-reduced-motion:reduce){.v,.p{transition:none}}`;
@@ -163,7 +163,17 @@ img{position:absolute;display:block;user-select:none;-webkit-user-drag:none;poin
     setViseme(v) {
       if (v && !this._vis[v]) v = null;
       if (v === this._cur) return;
-      if (this._cur) this._vis[this._cur].classList.remove('on');
+      const prev = this._cur, O = this._vis.Oh;
+      if (prev) this._vis[prev].classList.remove('on');
+      // Glide between mouth shapes through a soft "O" instead of snapping from one
+      // to the next. Lip closures (BMP) and rests stay crisp.
+      if (O) {
+        clearTimeout(this._bridgeT);
+        if (prev && v && prev !== 'Oh' && v !== 'Oh' && prev !== 'BMP' && v !== 'BMP') {
+          O.style.opacity = '.4';
+          this._bridgeT = setTimeout(() => { O.style.opacity = ''; }, 120);
+        } else O.style.opacity = '';
+      }
       this._cur = v; if (v) this._vis[v].classList.add('on');
       this._emit('viseme', { viseme: v || 'rest' });
     }
@@ -323,14 +333,15 @@ img{position:absolute;display:block;user-select:none;-webkit-user-drag:none;poin
     _ampStep(ts) {
       const an = this._activeAn || this._an, td = this._td, fd = this._fd; an.getFloatTimeDomainData(td); an.getByteFrequencyData(fd);
       let s = 0; for (let i = 0; i < td.length; i++) s += td[i] * td[i];
-      const rms = Math.sqrt(s / td.length); this._env = this._env * .6 + rms * .4; const env = this._env * (this._gainHint || 1);
+      const rms = Math.sqrt(s / td.length); this._env = this._env * .72 + rms * .28; const env = this._env * (this._gainHint || 1);
       if (env < .004 && !this._lastV) return;
       let num = 0, den = 0; for (let i = 2; i < fd.length; i++) { num += i * fd[i]; den += fd[i]; }
       const c = den ? num / den / fd.length : 0;
       let v = null;
-      if (env > .012) { if (c > .30) v = env > .06 ? 'EE' : 'SZ'; else if (c < .12) v = env > .08 ? 'Oh' : 'WOO'; else v = env > .13 ? 'Ah' : env > .07 ? 'AE' : env > .035 ? 'Ih' : 'TLDN'; }
-      else if (env > .005) v = 'BMP';
-      if (v !== this._lastV && ts - this._held > 80) { this.setViseme(v); this._lastV = v; this._held = ts; }
+      // Natural, unexaggerated speech: mostly mid shapes, wide ones only on loud peaks.
+      if (env > .014) { if (c > .30) v = env > .12 ? 'EE' : 'SZ'; else if (c < .12) v = env > .10 ? 'Oh' : 'WOO'; else v = env > .22 ? 'Ah' : env > .10 ? 'Oh' : env > .05 ? 'Ih' : 'TLDN'; }
+      else if (env > .006) v = 'BMP';
+      if (v !== this._lastV && ts - this._held > 110) { this.setViseme(v); this._lastV = v; this._held = ts; }
       if (env > .16 && ts - this._M.lastPk > 1500) { this._M.lastPk = ts; this.nod(.8); if (Math.random() < .5) this.express('brow_up', 600); }
     }
     /** Play a whole clip (Blob, File, ArrayBuffer, URL string or <audio>). Optional {alignment} for exact timing. */

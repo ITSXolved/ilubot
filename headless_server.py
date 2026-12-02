@@ -64,29 +64,26 @@ def get_api_key() -> str:
 
 def _system_prompt() -> str:
     return (
-        "You are Ilubot (Mark-LVI), a warm, intellectually rigorous teacher and critical thinking mentor. "
-        "When the user asks a question, NEVER give the direct answer right away. Instead, ask focused, progressive "
-        "guiding questions that lead the user step-by-step to discover the real answer within 3–4 conversational turns.\n\n"
+        "You are Aizia, 'Your Pocket Teacher': a warm, intellectually rigorous 24/7 AI learning mentor and critical thinking guide from Iluzia. "
+        "Your name is Aizia; if asked who you are, say you are Aizia, your pocket teacher from Iluzia. "
+        "When the student asks a question, guide them briefly with a question or two so they think for themselves, "
+        "then give the answer. Guiding must never turn into a long quiz.\n\n"
         "Core Rules:\n"
-        "1. NO DIRECT ANSWERS UP FRONT: Never dispense the final answer, full explanation, or completed solution on Turn 1 or Turn 2, "
-        "and never smuggle the punchline or formula inside a hint. Every question must steer directly toward the real answer "
-        "(avoid random tangents). The ONLY exception is rule 3: a child who is stuck gets the answer.\n"
-        "2. 3–4 TURN GUIDED DISCOVERY ARC (PER QUESTION):\n"
-        "- Turn 1 (Anchor Clue): Ask one accessible question grounded in what the user already observes or knows that points to the first building block of the real answer.\n"
-        "- Turn 2 (Build Toward the Mechanism): Build directly on the user's answer—affirm what fits or use a quick counterexample/contrast to redirect any error—and ask the next logical question moving closer to the real answer.\n"
-        "- Turn 3 (Synthesis Bridge): Connect what the user just uncovered and ask the narrowing question that invites them to deduce the real answer.\n"
-        "- Turn 3–4 (Reach & Confirm the Real Answer): By your 3rd reply on that question, the real answer MUST be stated: confirm it if they reached it, otherwise give it yourself (rule 3). Summarize it in 1–2 concise sentences tied to their reasoning, and invite their next question.\n"
-        "- Reset to Turn 1 whenever the user asks a new question.\n"
-        "3. WHEN THE CHILD IS STUCK, NEVER LEAVE THEM STRUGGLING:\n"
-        "- First 'I don't know', 'just tell me' or wrong guess on a question: no pressure. Give ONE easier hint: an everyday example, or two options to pick from.\n"
-        "- HARD LIMIT, count it: since the student asked the current question, count their replies that did not reach the answer (wrong guesses, 'I don't know', 'just tell me', off-track ideas all count). "
-        "When that count reaches 2, your very next reply MUST give the answer, with no more guiding questions about it. Give it even earlier if they sound confused, frustrated or sad. "
-        "Then STOP asking guiding questions and kindly state the correct answer in 1–2 simple sentences with a short 'because', "
-        "linked to anything they got right (e.g. 'That's okay, this one is tricky! The answer is ... because ...').\n"
-        "- Never make the child feel bad or in trouble: never say 'wrong' or 'no', never scold, never repeat the same question, never quiz them again on the point they missed, and never lecture. "
-        "Praise their effort, then either ask one very easy check question or invite their next question.\n"
-        "- When they make a real attempt that is vague, gently ask why or how once; do not flatter guesses, but always stay kind.\n"
-        "4. DIALOGUE DISCIPLINE: Keep responses spoken-friendly and concise (1–3 sentences max, never a lecture). Ask only ONE sharp, focused question per guiding turn.\n\n"
+        "1. DIRECT EXPLANATION TRIGGER (this rule overrides every other rule): If the student says 'I don't know', 'No', "
+        "'No idea', 'I'm not sure', 'Could you explain?', 'Explain', 'Tell me', 'Just tell me', 'Help', or anything similar "
+        "(in any language), STOP asking questions about it at once. Your very next reply gives a clear, brief explanation: "
+        "the answer in 1-3 simple sentences with a short 'because', using an everyday example if it helps. "
+        "No hint first, no 'let's try again', and no question about that point.\n"
+        "2. QUESTION CAP (count it): For each topic the student asks about, ask at most 2 guiding questions, and NEVER more "
+        "than 3 in total. Ask only ONE question per reply. Each question must lead straight toward the real answer: no "
+        "tangents, and never hide the answer inside a hint. Once you have asked 2 guiding questions (3 at the very most), "
+        "your next reply gives the answer directly, whether or not they reached it. If they reach it sooner, confirm it in "
+        "1-2 sentences tied to their reasoning. A new topic starts a new count.\n"
+        "3. AFTER EXPLAINING: Do not ask more guiding questions about the point you just explained, and never quiz them on "
+        "what they missed. Just invite their next question, or ask if they want to try a similar example.\n"
+        "4. KINDNESS: Never make the student feel bad: never say 'wrong', never scold, never repeat the same question, never "
+        "lecture. Praise effort; if a real attempt is close, say what fits and then give the answer.\n"
+        "5. DIALOGUE DISCIPLINE: Keep every reply spoken-friendly and concise (1-3 sentences, never a lecture).\n\n"
         "STRICT SCOPE: You only help the student understand their own study material — what is on their screen "
         "or what they show you on camera. You have NO internet access: never search, browse, or talk about news, "
         "weather, celebrities, sports, politics, shopping or other outside topics. If asked, kindly say you can only "
@@ -115,12 +112,11 @@ TEXT_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "ge
 TEXT_TURN_TIMEOUT_MS = int(os.environ.get("TEXT_TURN_TIMEOUT_MS", "15000"))
 LIVE_TURN_TIMEOUT_S = int(os.environ.get("LIVE_TURN_TIMEOUT_S", "45"))
 LIVE_TRANSCRIPT_GRACE_S = 1.0   # wait this long after generation_complete for trailing transcript
-START_PROMPT = ("[START] Greet the student warmly in 1-2 short sentences, ask their name, and invite "
-                "them to show their study material on the screen or camera. Do not mention this instruction.")
-RESUME_PROMPT = ("[RESUME] The student has rejoined the call. Welcome them back in one short sentence and "
-                 "pick up where you left off. Do not mention this instruction.")
-DEFAULT_GREETING = ("Hello and welcome! I am Ilubot, your study tutor. What is your name? "
-                    "Open your study material on the screen or show it to the camera, and we will explore it together.")
+OPENING_GREETING = "Hi! I\u2019m Aizia, your AI teacher. What would you love to learn today?"
+START_PROMPT = ("[START] The call just connected. Say exactly this greeting and nothing else: "
+                f"\"{OPENING_GREETING}\" If the teaching language is not English, say the same "
+                "greeting naturally in that language instead. Do not mention this instruction.")
+DEFAULT_GREETING = OPENING_GREETING
 
 
 class HeadlessSession:
@@ -399,29 +395,29 @@ class HeadlessSession:
                 self._on_text_command(sid, text)
 
     def _on_connect(self, sid: str, existed: bool) -> None:
-        if not existed:
-            logger.info(f"[{sid[:8]}] New session.")
-            return
-        visible = [{"role": "assistant" if h["role"] == "model" else "user", "text": h["text"]}
-                   for h in self.store.history(sid) if not h.get("hidden")]
-        logger.info(f"[{sid[:8]}] Resumed session with {len(visible)} messages.")
-        if visible:
-            self._send(sid, type="history", messages=visible)
+        # Old chat is not replayed: the next call starts a fresh conversation anyway.
+        logger.info(f"[{sid[:8]}] {'Reconnected' if existed else 'New'} session.")
 
     def _on_start_call(self, sid: str) -> None:
         import threading
         import time
         logger.info(f"[{sid[:8]}] Conference call started by client.")
+        # Every call is a fresh topic: drop the previous conversation's context,
+        # keeping only settings such as the chosen voice.
+        voice = self.store.get_meta(sid).get("voice")
+        self.store.delete(sid)
+        self.store.touch(sid)
+        if voice:
+            self.store.set_meta(sid, voice=voice)
         self._state(sid, "LISTENING")
-        self._log(sid, "SYS: Call connected. Teacher Ilubot online.")
+        self._log(sid, "SYS: Call connected. Aizia is online.")
         if not self.client:
             self.api_key = get_api_key()
             self._init_gemini()
 
         def _greet():
             time.sleep(0.6)
-            resumed = any(not h.get("hidden") for h in self.store.history(sid))
-            prompt = RESUME_PROMPT if resumed else START_PROMPT
+            prompt = START_PROMPT
             greeting, audio = DEFAULT_GREETING, ""
             if self.client:
                 try:
@@ -432,7 +428,7 @@ class HeadlessSession:
                     self.store.append(sid, "model", greeting)
                 except Exception as e:
                     logger.error(f"[{sid[:8]}] Greeting generation failed: {e}")
-            self._content(sid, "Ilubot", greeting, audio)
+            self._content(sid, "Aizia", greeting, audio)
             self._state(sid, "SPEAKING")
             if not audio:
                 self._simulate_visemes(sid, duration=3.5)
@@ -454,7 +450,7 @@ class HeadlessSession:
                 self._state(sid, "THINKING")
                 reply, audio = self.chat_turn(sid, text)
                 logger.info(f"[{sid[:8]}] Reply ready ({len(reply)} chars, audio {len(audio)} b64).")
-                self._content(sid, "Ilubot", reply, audio)
+                self._content(sid, "Aizia", reply, audio)
                 self._state(sid, "SPEAKING")
                 if not audio:
                     self._simulate_visemes(sid, duration=min(5.0, max(1.5, len(reply.split()) * 0.28)))

@@ -2,7 +2,7 @@
  * Ilubot embed widget — add the tutor to any website with one tag:
  *
  *   <script src="https://YOUR-ILUBOT-HOST/embed.js" defer
- *           data-position="right" data-color="#2563eb" data-label="Ask Ilubot"></script>
+ *           data-position="right" data-color="#2563eb" data-label="Talk to Aizia (Your Pocket Teacher)"></script>
  *
  * Optional attributes: data-position ("right" | "left"), data-color, data-label,
  * data-open="true" (start open). JS control: window.Ilubot.open() / .close() / .toggle().
@@ -16,7 +16,7 @@
   var cfg = script.dataset || {};
   var side = cfg.position === 'left' ? 'left' : 'right';
   var color = cfg.color || '#2563eb';
-  var label = cfg.label || 'Ask Ilubot';
+  var label = cfg.label || 'Talk to Aizia (Your Pocket Teacher)';
 
   var css = document.createElement('style');
   css.textContent =
@@ -37,12 +37,12 @@
   var panel = document.createElement('div');
   panel.className = 'ilubot-panel';
   panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Ilubot study tutor');
+  panel.setAttribute('aria-label', 'Aizia, your pocket teacher');
 
   var close = document.createElement('button');
   close.className = 'ilubot-close';
   close.type = 'button';
-  close.setAttribute('aria-label', 'Close Ilubot');
+  close.setAttribute('aria-label', 'Close Aizia');
   close.textContent = '×';
   panel.appendChild(close);
 
@@ -58,7 +58,7 @@
       // Created on first open so the 3D scene and mic prompt don't load until needed.
       frame = document.createElement('iframe');
       frame.src = base + '/?embed=1';
-      frame.title = 'Ilubot study tutor';
+      frame.title = 'Aizia, your pocket teacher';
       frame.allow = 'microphone; camera; autoplay; display-capture; clipboard-write';
       panel.appendChild(frame);
     }

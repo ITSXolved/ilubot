@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Ilubot — Video Conference</title>
+  <title>Aizia — Your Pocket Teacher</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -212,17 +212,21 @@
     body:not(.stage-talking) #ilubot-avatar { display: none; }
     #ilubot-avatar {
       position: absolute;
-      bottom: 0;
+      top: 46%;
       left: 50%;
-      transform: translateX(-50%);
-      /* Fill the tile height, but never wider than the tile (bust crop is 720×900). */
-      height: min(100cqh, 125cqw);
+      transform: translate(-50%, -50%);
+      /* Half the old size (which filled the tile height; bust crop is 720×900). */
+      height: min(50cqh, 62.5cqw);
       width: auto;
       z-index: 10;
       --ta-bg: #010101;
-      /* Fade the photo's side edges so the cropped shoulders don't end in hard lines. */
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
-              mask-image: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+      /* Fade all edges so the portrait melts into the black stage. */
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent),
+                          linear-gradient(to bottom, transparent, #000 8%, #000 78%, transparent);
+      -webkit-mask-composite: source-in;
+              mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent),
+                          linear-gradient(to bottom, transparent, #000 8%, #000 78%, transparent);
+              mask-composite: intersect;
     }
     /* Tall tiles (phones): width limits the portrait, so centre it a little higher,
        let it fill a bit past the sides (backdrop is black), and fade top/bottom. */
@@ -231,9 +235,8 @@
         top: 44%;
         bottom: auto;
         transform: translate(-50%, -50%);
-        height: min(86cqh, 150cqw);
-        -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 84%, transparent);
-                mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 84%, transparent);
+        height: min(43cqh, 75cqw);
+        /* same all-edge fade as above */
       }
     }
 
@@ -346,9 +349,9 @@
       cursor: default;
     }
 
-    /* PIP Mode (Floating Tile on Top-Right) */
+    /* PIP Mode (Floating Tile on Bottom-Right, above the dock) */
     .participant-tile.pip-tile {
-      top: 80px;
+      bottom: 96px;
       right: 28px;
       width: 230px;
       height: 150px;
@@ -997,6 +1000,8 @@
       justify-content: center;
     }
 
+    .call-avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+
     .call-avatar-circle {
       width: 104px;
       height: 104px;
@@ -1277,9 +1282,9 @@
       .timer-badge { font-size: 11px; padding: 3px 6px; }
       .status-chip { padding: 4px 10px !important; font-size: 10px !important; }
 
-      /* Camera tile: small portrait PIP under the top bar */
+      /* Camera tile: small portrait PIP bottom-right, above the name badge */
       .participant-tile.pip-tile {
-        top: calc(52px + env(safe-area-inset-top));
+        bottom: calc(152px + env(safe-area-inset-bottom));
         right: 12px;
         width: 104px;
         height: 140px;
@@ -1417,18 +1422,18 @@
           <div class="ring-pulse r2"></div>
           <div class="ring-pulse r3"></div>
           <div class="call-avatar-circle">
-            <span class="call-avatar-initial">I</span>
+            <img class="call-avatar-img" src="/web/aizia-icon.jpg" alt="Aizia">
           </div>
         </div>
 
         <div class="call-info">
-          <h2 class="call-title">Ilubot</h2>
-          <span class="call-subtitle">Screen &amp; Camera Tutor</span>
+          <h2 class="call-title">Aizia</h2>
+          <span class="call-subtitle">Your Pocket Teacher</span>
           <div class="call-status-pill" id="call-status-pill">
             <span class="call-status-dot"></span>
-            <span id="call-status-text">Standby Mode</span>
+            <span id="call-status-text">Waiting for you</span>
           </div>
-          <p class="call-desc" id="call-desc">Click the button below to initiate a live audio-visual call with Ilubot.</p>
+          <p class="call-desc" id="call-desc">Speak to Aizia, your 24/7 AI learning mentor from National Award-winning Iluzia.</p>
         </div>
 
         <!-- Teaching language — chosen before the call starts -->
@@ -1445,11 +1450,11 @@
         <!-- Action Buttons: Call vs Cancel -->
         <div class="call-actions">
           <!-- Button 1: Start Call (visible in Standby / Sleeping mode) -->
-          <button id="btn-start-call" class="call-act-btn start-call" title="Start Call with Ilubot">
+          <button id="btn-start-call" class="call-act-btn start-call" title="Speak with Aizia">
             <div class="act-icon-wrap">
-              <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M9 3a6 6 0 0 0-6 6c0 2 .8 3.4 2 4.6V21h7v-3h2.5a1.5 1.5 0 0 0 1.5-1.5V13l1.6-.8-1.6-3.2A6 6 0 0 0 9 3z"/><path d="M18.5 7.5a5 5 0 0 1 0 7"/><path d="M21 5a8.5 8.5 0 0 1 0 12"/></svg>
             </div>
-            <span class="act-btn-label">Start Call</span>
+            <span class="act-btn-label">Speak</span>
           </button>
 
           <!-- Button 2: Cancel Call (visible while calling / ringing) -->
@@ -1466,8 +1471,8 @@
     <!-- Top Bar -->
     <header class="top-bar">
       <div class="meeting-info">
-        <span class="live-badge"><span class="live-dot"></span> LIVE CALL</span>
-        <span class="meeting-title">Ilubot Conference Room</span>
+        <span class="live-badge"><span class="live-dot"></span> LIVE</span>
+        <span class="meeting-title">Aizia — Your Pocket Teacher</span>
         <span class="timer-badge" id="call-timer">00:00:00</span>
       </div>
 
@@ -1482,19 +1487,19 @@
     <!-- Stage Area with Dynamic Spotlight / PIP Swapping -->
     <main id="stage-area">
       <!-- Participant 1: Ilubot 3D Stage -->
-      <div id="tile-ai" class="participant-tile main-tile" title="Click to spotlight Ilubot">
+      <div id="tile-ai" class="participant-tile main-tile" title="Click to spotlight Aizia">
         <canvas id="brain-canvas"></canvas>
         <canvas id="ilubot-canvas"></canvas>
         <canvas id="three-canvas"></canvas>
-        <talking-avatar id="ilubot-avatar" crop="bust" alt="Ilubot, your study tutor"></talking-avatar>
+        <talking-avatar id="ilubot-avatar" crop="bust" alt="Aizia, your pocket teacher"></talking-avatar>
         <div class="stage-vignette"></div>
 
         <!-- Character Info Overlay -->
         <div class="character-badge" id="ai-badge">
-          <div class="char-avatar-ring">I</div>
+          <div class="char-avatar-ring">A</div>
           <div class="char-text">
             <div class="char-name">
-              <span>Ilubot</span>
+              <span>Aizia</span>
               <div class="voice-visualizer" id="ai-voice-bars">
                 <span class="v-bar"></span>
                 <span class="v-bar"></span>
@@ -1502,7 +1507,7 @@
                 <span class="v-bar"></span>
               </div>
             </div>
-            <span class="char-sub">Screen &amp; Camera Tutor</span>
+            <span class="char-sub">Your Pocket Teacher</span>
           </div>
         </div>
 
@@ -1550,12 +1555,6 @@
         <span class="btn-label" id="lbl-camera">Cam Off</span>
       </button>
 
-      <!-- SCREEN SHARE / VISION -->
-      <button class="dock-btn" id="btn-screen" title="Screen Vision">
-        <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-        <span class="btn-label">Share</span>
-      </button>
-
       <!-- CHAT / TRANSCRIPT -->
       <button class="dock-btn" id="btn-chat" title="Toggle Chat & Transcripts">
         <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -1591,13 +1590,13 @@
 
       <div class="drawer-body" id="chat-body">
         <div class="chat-msg system">
-          <div class="msg-bubble">Conference session established with Ilubot. Speak or type below.</div>
+          <div class="msg-bubble">Conference session established with Aizia. Speak or type below.</div>
         </div>
       </div>
 
       <div class="drawer-footer">
         <form class="input-form" id="chat-form">
-          <input type="text" class="chat-input" id="chat-input" placeholder="Send a message to Ilubot..." autocomplete="off">
+          <input type="text" class="chat-input" id="chat-input" placeholder="Send a message to Aizia..." autocomplete="off">
           <button type="submit" class="send-btn">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
           </button>
@@ -2636,7 +2635,7 @@
 
         // ── Title ──
         if (showTitle) {
-          const name = (document.querySelector('.char-name span') || {}).textContent || 'Ilubot';
+          const name = (document.querySelector('.char-name span') || {}).textContent || 'Aizia';
           const fs = Math.max(22, Math.min(42, W * 0.032));
           ctx.font = `700 ${fs}px -apple-system, "Segoe UI", Inter, system-ui, sans-serif`;
           ctx.textAlign = 'center';
@@ -3235,7 +3234,7 @@
       btnStart.style.display = 'none';
       btnCancel.style.display = 'flex';
       statusText.innerText = 'Ringing...';
-      desc.innerText = 'Calling Ilubot... Establishing neural audio-visual connection.';
+      desc.innerText = 'Calling Aizia... Connecting you to your pocket teacher.';
 
       // Start phone ringing tone
       startRingingSound();
@@ -3293,8 +3292,8 @@
       overlay.className = 'call-overlay standby';
       btnStart.style.display = 'flex';
       btnCancel.style.display = 'none';
-      statusText.innerText = 'Sleeping Mode';
-      desc.innerText = 'Assistant is currently in sleeping mode. Click Start Call to connect.';
+      statusText.innerText = 'Waiting for you';
+      desc.innerText = 'Speak to Aizia, your 24/7 AI learning mentor from National Award-winning Iluzia.';
       overlay.classList.remove('hidden');
     }
 
@@ -3509,7 +3508,7 @@
               if (!window._historyShown) {
                 window._historyShown = true;
                 addChatMessage('system', 'Resumed your previous conversation.');
-                (data.messages || []).forEach(m => addChatMessage(m.role, m.role === 'assistant' ? `Ilubot\n${m.text}` : m.text, true));
+                (data.messages || []).forEach(m => addChatMessage(m.role, m.role === 'assistant' ? `Aizia\n${m.text}` : m.text, true));
               }
             }
             else if (data.type === 'content') {
@@ -3533,7 +3532,7 @@
             tabInactive = true;   // also stops this tab's mic from restarting
             stopSpeaking();
             stopVoiceRecognition();
-            addChatMessage('system', '⚠️ Ilubot was opened in another tab, so this tab is now inactive. Reload to use it here.');
+            addChatMessage('system', '⚠️ Aizia was opened in another tab, so this tab is now inactive. Reload to use it here.');
             return;
           }
           if (window._freshReconnect) {
@@ -3809,7 +3808,7 @@
       if (isEmbeddedQt()) return; // Desktop app plays Gemini audio via Python PyAudio
       if (!rawText) return;
       if (avatarReady()) {
-        const t = rawText.replace(/^Ilubot\s*:?\s*/i, '').trim();
+        const t = rawText.replace(/^(Ilubot|Aizia)\s*:?\s*/i, '').trim();
         if (t) avatarSpeakText(t);
         return;
       }
@@ -3818,7 +3817,7 @@
 
       // Clean text: strip title headers, markdown asterisks, emojis, bullets
       let clean = rawText
-        .replace(/^Ilubot\s*:?\s*/i, '')
+        .replace(/^(Ilubot|Aizia)\s*:?\s*/i, '')
         .replace(/[*#_`~>\[\]\(\)]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
@@ -4217,7 +4216,7 @@
         if (recQuickEnds === 4 && !micBusyNoticeShown) {
           micBusyNoticeShown = true;
           diag('rec_busy', 'recognizer keeps ending at once');
-          addChatMessage('system', '⚠️ The microphone is busy. Close other Ilubot tabs or windows (only one can listen at a time), then speak again. You can also type.');
+          addChatMessage('system', '⚠️ The microphone is busy. Close other Aizia tabs or windows (only one can listen at a time), then speak again. You can also type.');
         }
         clearTimeout(recRestartTimer);
         recRestartTimer = setTimeout(() => recStart('restart'), delay);
@@ -4261,7 +4260,7 @@
       if (role !== 'system') {
         const sender = document.createElement('div');
         sender.className = 'msg-sender';
-        sender.innerText = role === 'user' ? 'You' : 'Ilubot';
+        sender.innerText = role === 'user' ? 'You' : 'Aizia';
         msg.appendChild(sender);
       }
 
@@ -4339,7 +4338,7 @@
       });
     }
 
-    document.getElementById('btn-screen').addEventListener('click', () => {
+    document.getElementById('btn-screen')?.addEventListener('click', () => {
       addChatMessage('system', 'Capturing screen for vision analysis...');
       if (window.pyBridge && window.pyBridge.onScreenCapture) {
         window.pyBridge.onScreenCapture();
